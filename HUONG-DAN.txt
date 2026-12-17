@@ -1,0 +1,128 @@
+HUONG DAN NHANH — GhostCam + CamGhost (build IPA bang GitHub Actions)
+=====================================================================
+
+Muc tieu: bam 1 lan tren GitHub -> tai ve 2 file
+  - CamGhost-dylib  : CamGhost.dylib   (dan vao app bang TrollFools)
+  - patched-ipa     : GhostCam_CamGhost.ipa  (app demo da inject -> cai len may de test hook)
+
+
+BUOC 1 — Dua repo len GitHub
+----------------------------
+Giai nen zip nay ra 1 thu muc. Trong thu muc phai thay:
+  Tweak/  Sources/  Scripts/  Resources/  Tests/  project.yml  VERSION  .github/
+
+Tren GitHub: Add file -> Upload files -> keo TOAN BO noi dung thu muc (khong keo thu muc me).
+Github web HAY LAM ROT thu muc .github (thu muc an) -> kiem tra tab Code:
+
+  - Thay .github/workflows/build-all.yml  -> OK, di tiep Buoc 3
+  - Khong thay                            -> lam Buoc 2
+
+(Ban cung co file workflow-build-all.yml o goc repo, noi dung y het, de copy cho nhanh.)
+
+
+BUOC 2 — Tao workflow bang tay (30 giay, khong can upload lai)
+--------------------------------------------------------------
+Add file -> Create new file
+O ten file go dung chuoi nay (go dau / no tu tao thu muc):
+
+    .github/workflows/build-all.yml
+
+Mo file workflow-build-all.yml o goc repo bang Notepad -> copy toan bo -> dan vao -> Commit changes.
+Sau khi commit, tab Actions moi hien workflow "Build CamGhost + IPA".
+
+
+BUOC 3 — Chay
+-------------
+Tab Actions -> chon "Build CamGhost + IPA" -> Run workflow
+  ipa_url     : de TRONG  (de trong = build app demo GhostCam roi inject -> ra IPA de test)
+  binary_name : de TRONG
+-> Run workflow
+
+Cho ~5-8 phut. Xong vao muc Artifacts tai 2 file o tren.
+
+
+BUOC 4 — Cai len iPhone
+-----------------------
+Cach A (may co TrollStore, gon nhat):
+  Tai artifact CamGhost-dylib -> mo TrollFools -> chon app can chen -> Inject dylib.
+  Khong can IPA, khong can ky lai.
+
+Cach B (may thuong):
+  Tai patched-ipa -> giai nen ra .ipa -> dua qua Sideloadly / AltStore / ESign / Feather
+  -> dang nhap Apple ID -> cai. Het 7 ngay phai ky lai.
+  Luu y: bundle id trung app dang cai -> xoa app cu truoc khi cai ban da inject.
+
+Test hook truoc khi dung app that:
+  Mo app GhostCam vua cai -> tab "Nguon gia": chon video hoac anh
+  -> tab "Test hook": bam Bat dau
+  -> Khung hinh hien video/anh vua nap = hook chay dung.
+  Bam "Chup anh" -> anh tra ve phai la anh gia (test hook photo).
+
+
+BUOC 5 — Chen vao app that (Zalo / WhatsApp / app eKYC ...)
+-----------------------------------------------------------
+Can IPA DA DECRYPT (IPA tai App Store con FairPlay -> inject vao la crash ngay).
+Lay bang: frida-ios-dump / bagbak / TrollDecrypt (TrollStore).
+
+Actions -> Build CamGhost + IPA -> Run workflow
+  ipa_url     = link truc tiep toi file .ipa da decrypt
+  binary_name = de trong neu ten binary trung ten .app
+-> tai artifact patched-ipa.
+
+Dat nguon gia cho app do: vao container app (Filza / TrollFools / app demo) tao
+  Documents/CamGhost/config.plist
+  Documents/CamGhost/source.mov   (hoac source.jpg)
+Doi file la an ngay, khong can kill app.
+
+
+LOI THUONG GAP
+--------------
+1) "The configuration 'macos-14-arm64-us-default' is not supported"
+   -> runner macOS khong duoc cap. File workflow nay da dung macos-latest,
+      neu van loi thi chay workflow "Probe macOS runners" roi lay label xanh
+      thay vao runs-on trong build-all.yml.
+
+2) Job do o buoc "Install tools"
+   -> mang cua runner cham / brew loi. Re-run job.
+
+3) Job do o "Build CamGhost.dylib"
+   -> log se chi ro file .swift nao loi -> copy dong loi dan vao chat.
+
+4) Job do o "Inject CamGhost vao IPA"
+   -> 99% la IPA chua decrypt, hoac binary_name sai.
+      Log co in "khong thay binary: ..." -> dien binary_name dung ten file trong .app.
+
+5) Cai xong mo app bi vang ngay
+   -> app co integrity check / phat hien inject. Bao ten app de them hook che dau.
+
+6) FaceTime khong an
+   -> FaceTime chay trong daemon AVConference ngoai process app, phai jailbreak.
+      Zalo / WhatsApp / Messenger / Telegram / Meet thi OK.
+
+
+SUA LOI 2026-12-17 — run bi "canceled" ngay khi bat dau
+-------------------------------------------------------
+Trieu chung trong log:
+    Error: The operation was canceled.
+    Cancelling since a higher priority waiting request for
+    camghost-refs/heads/main exists
+
+Nguyen nhan: file workflow cu co khoi `concurrency` + trigger `push`.
+  - Commit file workflow  -> GitHub tu sinh 1 run (do trigger push)
+  - Ban bam Run workflow  -> sinh run thu 2
+  - Run moi hon da run cu  -> ca 2 bi cancel, build chua chay duoc gi
+
+Da sua trong ban nay:
+  - Bo hoan toan khoi `concurrency`
+  - Bo trigger `push` (chi con `workflow_dispatch` = bam tay)
+  - ios-build.yml cung chi con workflow_dispatch
+  - Bo `clean` trong xcodebuild (nhanh hon, do ton phut)
+  - Upload CamGhost.dylib NGAY sau khi build: app demo build loi van con dylib de dung
+
+Cach lam:
+  1. Tab Code -> .github/workflows/build-all.yml -> but chi -> dan de noi dung
+     file build-all.yml (hoac workflow-build-all.yml o goc repo) -> Commit
+  2. Vao tab Actions, doi cho cac run cu ket thuc / bam Cancel het cho sach
+  3. Bam Run workflow DUNG 1 LAN -> doi no chay (~5-8 phut). Dung bam lai.
+
+Luu y: dung bam Run nhieu lan lien tiep, va dung vua commit vua bam Run.
